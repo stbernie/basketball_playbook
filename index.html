@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OCA Basketball Playbook</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Optional CDN Three.js r128 + OrbitControls (2D works offline immediately) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" defer></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #070d19;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    #canvas-3d-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f97316;
+      border: 2px solid #fff;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .player-node-2d {
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+
+  <!-- Top Header -->
+  <header class="bg-[#0b1526]/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/40 flex items-center justify-center shadow-lg shadow-slate-950/60 shrink-0">
+          <!-- Inline SVG Basketball Icon -->
+          <svg class="w-6 h-6 text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M2.5 12h19" />
+            <path d="M12 2.5v19" />
+            <path d="M5.6 5.6c3.2 3.2 3.2 9.6 0 12.8" />
+            <path d="M18.4 5.6c-3.2 3.2-3.2 9.6 0 12.8" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-white">OCA Basketball Playbook</h1>
+          <p class="text-[11px] text-slate-400 font-medium mt-0.5">Positions &bull; Defenses &bull; Inbounds</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs + 2D/3D Toggle -->
+      <div class="flex flex-wrap items-center gap-2">
+        <nav class="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800" id="main-tabs">
+          <button data-tab="positions" class="tab-btn px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition bg-orange-500 text-slate-950 shadow">
+            Positions
+          </button>
+          <button data-tab="defenses" class="tab-btn px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition text-slate-400 hover:text-white">
+            Defenses
+          </button>
+          <button data-tab="inbounds" class="tab-btn px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition text-slate-400 hover:text-white">
+            Inbounds
+          </button>
+        </nav>
+
+        <!-- 2D / 3D View Switch -->
+        <div class="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+          <button id="btn-view-2d" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition">
+            2D View
+          </button>
+          <button id="btn-view-3d" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white border border-transparent transition">
+            3D View
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- LEFT / TOP: Sub-Selector Pills + Court Viewport + Controls -->
+    <section class="lg:col-span-8 flex flex-col gap-3">
+
+      <!-- Dynamic Selector Pills -->
+      <div id="sub-pills" class="flex flex-wrap items-center gap-2">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Court Viewport Card -->
+      <div class="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl shadow-black/60">
+
+        <!-- Top Overlay Badges -->
+        <div class="absolute top-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div class="flex items-center gap-1.5 bg-slate-950/85 backdrop-blur px-2.5 py-1 rounded-lg border border-white/10">
+            <span class="w-2 h-2 rounded-full bg-orange-400 animate-pulse"></span>
+            <span id="court-mode-badge" class="text-[11px] font-bold uppercase tracking-wider text-slate-200">Guard &amp; Post &bull; 2D</span>
+          </div>
+          <div class="flex items-center gap-2 bg-slate-950/85 backdrop-blur px-2.5 py-1 rounded-lg border border-white/10 text-[11px] font-semibold">
+            <span class="flex items-center gap-1 text-sky-300"><span class="w-2.5 h-2.5 rounded-full bg-[#0e1f2f] border border-sky-400 inline-block"></span> Us</span>
+            <span id="legend-opp" class="hidden flex items-center gap-1 text-rose-300"><span class="text-slate-600 mr-1">|</span><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Opp</span>
+          </div>
+        </div>
+
+        <!-- 2D SVG Court Viewport (Default) -->
+        <div id="view-2d-wrapper" class="w-full aspect-[16/10] sm:aspect-[10/5.8] bg-[#142033] flex items-center justify-center relative">
+          <svg id="court-svg" class="w-full h-full select-none" viewBox="-28 -16 56 32" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- Maple Hardwood Plank Pattern -->
+              <pattern id="woodPlanks" width="6" height="2" patternUnits="userSpaceOnUse">
+                <rect x="0" y="0" width="6" height="1" fill="#d4a36a" />
+                <rect x="0" y="1" width="6" height="1" fill="#cb985f" />
+                <line x1="0" y1="1" x2="6" y2="1" stroke="#9e6d39" stroke-width="0.04" opacity="0.35" />
+                <line x1="2.5" y1="0" x2="2.5" y2="1" stroke="#9e6d39" stroke-width="0.04" opacity="0.28" />
+                <line x1="4.8" y1="1" x2="4.8" y2="2" stroke="#9e6d39" stroke-width="0.04" opacity="0.28" />
+              </pattern>
+              <radialGradient id="courtSheen" cx="50%" cy="50%" r="65%">
+                <stop offset="0%" stop-color="#fff8e6" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#000000" stop-opacity="0.18" />
+              </radialGradient>
+              <!-- Arrowheads -->
+              <marker id="arrowPass2d" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                <path d="M0,0.5 L5,3 L0,5.5 Z" fill="#facc15" />
+              </marker>
+              <marker id="arrowRun2d" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                <path d="M0,0.5 L5,3 L0,5.5 Z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrowScreen2d" markerWidth="4" markerHeight="6" refX="2" refY="3" orient="auto">
+                <line x1="2" y1="0.5" x2="2" y2="5.5" stroke="#ffffff" stroke-width="1.2" />
+              </marker>
+            </defs>
+
+            <!-- Court Apron -->
+            <rect x="-28" y="-16" width="56" height="32" fill="#0f1b2e" rx="1" />
+            <!-- Hardwood Surface (-25..+25, -14..+14) -->
+            <rect x="-25" y="-14" width="50" height="28" fill="url(#woodPlanks)" />
+            <rect x="-25" y="-14" width="50" height="28" fill="url(#courtSheen)" />
+
+            <!-- Painted Navy Keys -->
+            <rect x="-25" y="-4.75" width="10.2" height="9.5" fill="#0e1f2f" fill-opacity="0.88" />
+            <rect x="14.8" y="-4.75" width="10.2" height="9.5" fill="#0e1f2f" fill-opacity="0.88" />
+            <circle cx="0" cy="0" r="3.6" fill="#0e1f2f" fill-opacity="0.14" />
+
+            <!-- Crisp White Court Lines -->
+            <g stroke="#ffffff" stroke-width="0.24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="-25" y="-14" width="50" height="28" stroke-width="0.3" />
+              <line x1="0" y1="-14" x2="0" y2="14" />
+              <circle cx="0" cy="0" r="3.6" />
+              <circle cx="0" cy="0" r="1.25" />
+
+              <!-- Left Key & Free Throw Circle -->
+              <rect x="-25" y="-4.75" width="10.2" height="9.5" />
+              <path d="M -14.8 -4.75 A 4.75 4.75 0 0 1 -14.8 4.75" />
+              <path d="M -14.8 -4.75 A 4.75 4.75 0 0 0 -14.8 4.75" stroke-dasharray="0.6 0.6" opacity="0.7" />
+              <!-- Left 3-Point Arc -->
+              <path d="M -25 -11.4 L -20.5 -11.4 A 11.8 11.8 0 0 1 -20.5 11.4 L -25 11.4" />
+              <!-- Left Restricted Area & Hoop -->
+              <path d="M -22.4 -2.2 A 2.2 2.2 0 0 1 -22.4 2.2" stroke-width="0.18" />
+              <line x1="-23.6" y1="-1.8" x2="-23.6" y2="1.8" stroke="#ffffff" stroke-width="0.3" />
+              <circle cx="-22.6" cy="0" r="0.6" stroke="#f97316" stroke-width="0.22" />
+
+              <!-- Right Key & Free Throw Circle -->
+              <rect x="14.8" y="-4.75" width="10.2" height="9.5" />
+              <path d="M 14.8 -4.75 A 4.75 4.75 0 0 0 14.8 4.75" />
+              <path d="M 14.8 -4.75 A 4.75 4.75 0 0 1 14.8 4.75" stroke-dasharray="0.6 0.6" opacity="0.7" />
+              <!-- Right 3-Point Arc -->
+              <path d="M 25 -11.4 L 20.5 -11.4 A 11.8 11.8 0 0 0 20.5 11.4 L 25 11.4" />
+              <!-- Right Restricted Area & Hoop -->
+              <path d="M 22.4 -2.2 A 2.2 2.2 0 0 0 22.4 2.2" stroke-width="0.18" />
+              <line x1="23.6" y1="-1.8" x2="23.6" y2="1.8" stroke="#ffffff" stroke-width="0.3" />
+              <circle cx="22.6" cy="0" r="0.6" stroke="#f97316" stroke-width="0.22" />
+            </g>
+
+            <!-- Dynamic 2D Layers -->
+            <g id="svg-layer-zones"></g>
+            <g id="svg-layer-arrows"></g>
+            <g id="svg-layer-opps"></g>
+            <g id="svg-layer-players"></g>
+            <g id="svg-layer-ball"></g>
+          </svg>
+        </div>
+
+        <!-- 3D Three.js Court Viewport (Hidden until toggled) -->
+        <div id="view-3d-wrapper" class="hidden w-full h-[360px] sm:h-[430px] lg:h-[470px] bg-[#091224] relative">
+          <div id="canvas-3d-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+          <div id="webgl-fallback" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-950/95 p-6 text-center">
+            <p class="text-sm font-bold text-amber-400">3D View Unavailable</p>
+            <p class="text-xs text-slate-400 mt-1 max-w-xs">Three.js could not load (you may be offline). Switch back to 2D View to continue using the playbook.</p>
+          </div>
+        </div>
+
+        <!-- One-Tap Camera Presets Bar (Visible only in 3D mode) -->
+        <div id="camera-bar" class="hidden bg-slate-950/95 border-t border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Camera</span>
+          <div class="flex flex-wrap items-center gap-1.5" id="camera-presets">
+            <button data-cam="overhead" class="cam-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-slate-900 text-slate-300 border-slate-700 hover:text-white">
+              Overhead
+            </button>
+            <button data-cam="sideline" class="cam-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-orange-500/20 text-orange-300 border-orange-500/50">
+              Sideline
+            </button>
+            <button data-cam="hoop" class="cam-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-slate-900 text-slate-300 border-slate-700 hover:text-white">
+              Hoop View
+            </button>
+            <button data-cam="orbit" class="cam-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-slate-900 text-slate-300 border-slate-700 hover:text-white">
+              Free Orbit
+            </button>
+          </div>
+        </div>
+
+        <!-- Playback Bar (Shown in Defenses & Inbounds tabs) -->
+        <div id="playback-bar" class="hidden bg-slate-900 border-t border-slate-800 px-3 sm:px-4 py-3 flex flex-col gap-3">
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+              <span id="phase-indicator" class="text-orange-400">Phase 1 of 4</span>
+              <span id="phase-short-title" class="text-slate-200 truncate max-w-[65%]">Match Up</span>
+            </div>
+            <input id="timeline-scrubber" type="range" min="0" max="100" value="0" step="0.1"
+              class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-orange-500" />
+            <div id="phase-buttons-row" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="btn-restart" title="Reset" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+              <button id="btn-prev" title="Previous Phase" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 20L9 12l10-8v16z"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+              </button>
+              <button id="btn-play" class="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 active:scale-95 text-slate-950 font-bold text-sm flex items-center gap-1.5 shadow-lg shadow-orange-500/20 transition">
+                <svg id="icon-play" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="icon-pause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <span id="label-play">Play</span>
+              </button>
+              <button id="btn-next" title="Next Phase" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 4l10 8-10 8V4z"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+              </button>
+              <button id="btn-loop" title="Loop" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-orange-400 border border-orange-500/40 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              </button>
+            </div>
+            <span id="playback-context-label" class="text-[11px] font-semibold text-slate-400">Animated Defense</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Legend -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-400">
+        <div class="flex items-center gap-3">
+          <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 border-t-2 border-dashed border-yellow-400 inline-block"></span> Pass</span>
+          <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-sky-400 inline-block"></span> Cut / Shift</span>
+        </div>
+        <span id="view-hint">Tap any token on the court to highlight its role.</span>
+      </div>
+    </section>
+
+    <!-- RIGHT / BOTTOM: Info Card & Options -->
+    <aside class="lg:col-span-4 flex flex-col gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <span id="info-badge" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 mb-1.5">Perimeter Players</span>
+        <h2 id="info-title" class="text-lg font-extrabold text-white leading-tight">Guard (G)</h2>
+        <p id="info-subtitle" class="text-xs text-slate-400 mt-1">3 Guards on the perimeter — top, left wing, and right wing.</p>
+
+        <div class="mt-3">
+          <h3 id="info-list-heading" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Your Job on the Court</h3>
+          <ul id="info-bullets" class="space-y-2 text-sm text-slate-200 leading-snug">
+            <!-- Populated by JS -->
+          </ul>
+        </div>
+
+        <div class="mt-3.5 p-3.5 rounded-xl bg-orange-500/10 border border-orange-500/25">
+          <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-orange-400 mb-1">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            <span id="info-rule-label">Golden Rule</span>
+          </div>
+          <p id="info-rule-text" class="text-sm text-orange-100/95 leading-relaxed font-semibold"></p>
+        </div>
+      </div>
+
+      <!-- Compact Labels Toggle -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold text-slate-200">Player Labels</div>
+          <div class="text-[11px] text-slate-400">Show G / P badges on tokens</div>
+        </div>
+        <button id="toggle-labels" class="w-11 h-6 rounded-full bg-orange-500 p-0.5 flex items-center transition">
+          <span id="toggle-labels-dot" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition"></span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // =========================================================================
+    // SHARED COORDINATE SYSTEM (Both 2D SVG and 3D Three.js)
+    // Length X: Own hoop/baseline = -25, Opponent/Offensive hoop/baseline = +25
+    // Width  Z: Top/Left sideline = -14, Bottom/Right sideline = +14
+    // =========================================================================
+    const COURT_L = 50;
+    const COURT_W = 28;
+    const HALF_L = COURT_L / 2;
+
+    // ===================== DATA: POSITIONS (STRICTLY G & P) =====================
+    const POSITIONS = [
+      {
+        id: 'G',
+        pill: 'Guard (G)',
+        badge: 'Perimeter Players (3)',
+        title: 'Guard (G)',
+        subtitle: '3 Guards around the perimeter — top, left wing, and right wing.',
+        color: 0x0ea5e9,
+        bullets: [
+          'Bring the ball up the court with your head up and dribble under control.',
+          'Space out wide on the wings and top of the key so nobody bunches up.',
+          'Make quick chest and bounce passes to teammates and sprint back on defense first!'
+        ],
+        rule: 'Keep your eyes up, stay spaced out wide, and pass the ball to open teammates!'
+      },
+      {
+        id: 'P',
+        pill: 'Post (P)',
+        badge: 'Inside Players (2)',
+        title: 'Post (P)',
+        subtitle: '2 Posts inside — high post (free-throw area) and low post (near the hoop).',
+        color: 0xf97316,
+        bullets: [
+          'Work inside around the paint — one high post and one low post to create space.',
+          'Set solid screens, show strong target hands for entry passes, and finish off the glass.',
+          'On defense, keep hands straight up, box out your player first, and grab rebounds with two hands!'
+        ],
+        rule: 'Own the paint! Find a body, box out first, and go get the rebound with two hands!'
+      }
+    ];
+
+    // Exact 5 tokens on the court for Positions view (3 Guards + 2 Posts)
+    const POSITION_TOKENS = [
+      { id: 1, role: 'G', label: 'G', x: 7.5,  z: 0,    zone: { x: 8.5,  z: 0,    rx: 5.2, rz: 5.5 } }, // Top Guard
+      { id: 2, role: 'G', label: 'G', x: 12.2, z: -9.6, zone: { x: 13.5, z: -9.0, rx: 5.5, rz: 4.2 } }, // Left Wing Guard
+      { id: 3, role: 'G', label: 'G', x: 12.2, z: 9.6,  zone: { x: 13.5, z: 9.0,  rx: 5.5, rz: 4.2 } }, // Right Wing Guard
+      { id: 4, role: 'P', label: 'P', x: 15.0, z: -3.2, zone: { x: 15.6, z: -2.0, rx: 3.6, rz: 4.5 } }, // High Post
+      { id: 5, role: 'P', label: 'P', x: 20.6, z: 3.6,  zone: { x: 20.2, z: 2.0,  rx: 3.8, rz: 5.2 } }  // Low Post
+    ];
+
+    // ===================== DATA: DEFENSES (ALL 6 ARE 4-PHASE ANIMATED) =====================
+    const DEFENSES = [
+      {
+        id: 'm2m',
+        label: 'Man-to-Man',
+        badge: 'Individual Defense',
+        title: 'Man-to-Man Defense',
+        rule: 'Stay low, move your feet, stay between your player and the hoop, and box out!',
+        isPress: false,
+        phases: [
+          {
+            title: 'Match Up & Base',
+            tip: '1. Find your ONE player and get in a low stance between them and the basket.',
+            ball: { x: -5.5, z: 0 },
+            players: { 1: { x: -8.5, z: 0 }, 2: { x: -12.6, z: -7.8 }, 3: { x: -12.6, z: 7.8 }, 4: { x: -18.2, z: -4.6 }, 5: { x: -19.8, z: 4.2 } },
+            opps: [{ x: -5.2, z: 0 }, { x: -10.5, z: -9.5 }, { x: -10.5, z: 9.5 }, { x: -16.5, z: -5.6 }, { x: -18.4, z: 4.8 }],
+            zones: [{ x: -8.5, z: 0, rx: 3.0, rz: 3.0 }, { x: -12.6, z: -7.8, rx: 3.0, rz: 3.0 }, { x: -12.6, z: 7.8, rx: 3.0, rz: 3.0 }, { x: -18.2, z: -4.6, rx: 3.0, rz: 3.0 }, { x: -19.8, z: 4.2, rx: 3.0, rz: 3.0 }],
+            arrows: []
+          },
+          {
+            title: 'Ball Swings Left',
+            tip: '2. Pass goes to the wing! Close out on the ball while weak-side defenders slide to the middle to help.',
+            ball: { x: -10.5, z: -9.5 },
+            players: { 1: { x: -11.2, z: -2.2 }, 2: { x: -12.6, z: -8.4 }, 3: { x: -14.8, z: 4.2 }, 4: { x: -17.6, z: -4.8 }, 5: { x: -19.6, z: 0.8 } },
+            opps: [{ x: -5.5, z: -0.5 }, { x: -10.5, z: -9.5 }, { x: -11.0, z: 9.2 }, { x: -16.5, z: -5.8 }, { x: -18.5, z: 4.6 }],
+            zones: [{ x: -11.2, z: -2.2, rx: 3.0, rz: 3.0 }, { x: -12.6, z: -8.4, rx: 3.2, rz: 3.2 }, { x: -14.8, z: 4.2, rx: 3.0, rz: 3.0 }, { x: -17.6, z: -4.8, rx: 3.0, rz: 3.0 }, { x: -19.6, z: 0.8, rx: 3.0, rz: 3.0 }],
+            arrows: [{ type: 'pass', x1: -5.5, z1: 0, x2: -10.2, z2: -9.2 }, { type: 'run', x1: -19.8, z1: 4.2, x2: -19.6, z2: 0.8 }]
+          },
+          {
+            title: 'Help-Side Drive',
+            tip: '3. Wing drives baseline! Nearest Post steps over to help stop the ball while the other Post guards the front of the rim.',
+            ball: { x: -15.8, z: -9.8 },
+            players: { 1: { x: -12.2, z: -1.8 }, 2: { x: -15.8, z: -8.6 }, 3: { x: -15.5, z: 3.6 }, 4: { x: -18.6, z: -6.8 }, 5: { x: -20.4, z: -0.6 } },
+            opps: [{ x: -6.0, z: -0.5 }, { x: -15.8, z: -9.8 }, { x: -11.5, z: 9.2 }, { x: -17.0, z: -5.2 }, { x: -19.0, z: 4.2 }],
+            zones: [{ x: -12.2, z: -1.8, rx: 3.0, rz: 3.0 }, { x: -15.8, z: -8.6, rx: 3.0, rz: 3.0 }, { x: -15.5, z: 3.6, rx: 3.0, rz: 3.0 }, { x: -18.6, z: -6.8, rx: 3.2, rz: 3.2 }, { x: -20.4, z: -0.6, rx: 3.2, rz: 3.2 }],
+            arrows: [{ type: 'run', x1: -10.5, z1: -9.5, x2: -15.5, z2: -9.6 }]
+          },
+          {
+            title: 'Shot & Box Out',
+            tip: '4. Shot goes up! Shout "SHOT!", find your player, put your back to them, and grab the rebound with two hands.',
+            ball: { x: -22.2, z: 0 },
+            players: { 1: { x: -13.5, z: -1.2 }, 2: { x: -17.8, z: -6.2 }, 3: { x: -17.8, z: 5.5 }, 4: { x: -20.2, z: -4.2 }, 5: { x: -20.8, z: 1.8 } },
+            opps: [{ x: -9.5, z: -0.5 }, { x: -16.5, z: -7.5 }, { x: -16.2, z: 6.8 }, { x: -18.8, z: -4.8 }, { x: -19.2, z: 2.5 }],
+            zones: [{ x: -13.5, z: -1.2, rx: 2.9, rz: 2.9 }, { x: -17.8, z: -6.2, rx: 2.9, rz: 2.9 }, { x: -17.8, z: 5.5, rx: 2.9, rz: 2.9 }, { x: -20.2, z: -4.2, rx: 2.9, rz: 2.9 }, { x: -20.8, z: 1.8, rx: 2.9, rz: 2.9 }],
+            arrows: []
+          }
+        ]
+      },
+      {
+        id: 'manpress',
+        label: 'Man Press',
+        badge: 'Full-Court Man Press',
+        title: 'Man-to-Man Full-Court Press',
+        rule: 'Pick up your player early, force them to the sideline, and sprint back if you get beat!',
+        isPress: true,
+        phases: [
+          {
+            title: 'Pick Up Full Court',
+            tip: '1. On the inbound, pressure the ball-handler right away. Everyone else denies easy passes.',
+            ball: { x: 21.5, z: 0 },
+            players: { 1: { x: 18.2, z: 0.4 }, 2: { x: 11.2, z: -7.2 }, 3: { x: 11.2, z: 7.2 }, 4: { x: 2.8, z: -4.8 }, 5: { x: -6.2, z: 2.2 } },
+            opps: [{ x: 21.5, z: 0 }, { x: 12.8, z: -8.8 }, { x: 12.8, z: 8.8 }, { x: 4.2, z: -5.6 }, { x: -4.2, z: 3.2 }],
+            zones: [{ x: 18.2, z: 0.4, rx: 3.2, rz: 3.2 }, { x: 11.2, z: -7.2, rx: 3.2, rz: 3.2 }, { x: 11.2, z: 7.2, rx: 3.2, rz: 3.2 }, { x: 2.8, z: -4.8, rx: 3.2, rz: 3.2 }, { x: -6.2, z: 2.2, rx: 3.6, rz: 3.6 }],
+            arrows: []
+          },
+          {
+            title: 'Deny the Middle',
+            tip: '2. Turn the ball-handler toward the sideline! Everyone slides over to seal off the middle lane.',
+            ball: { x: 13.8, z: -9.2 },
+            players: { 1: { x: 11.6, z: -7.6 }, 2: { x: 10.2, z: -10.8 }, 3: { x: 4.5, z: 1.5 }, 4: { x: 0.8, z: -4.2 }, 5: { x: -10.5, z: 0 } },
+            opps: [{ x: 13.8, z: -9.2 }, { x: 9.8, z: -12.0 }, { x: 5.5, z: 7.8 }, { x: 1.8, z: -5.8 }, { x: -6.8, z: 2.8 }],
+            zones: [{ x: 11.6, z: -7.6, rx: 3.2, rz: 3.2 }, { x: 10.2, z: -10.8, rx: 3.2, rz: 3.2 }, { x: 4.5, z: 1.5, rx: 3.2, rz: 3.2 }, { x: 0.8, z: -4.2, rx: 3.2, rz: 3.2 }, { x: -10.5, z: 0, rx: 4.0, rz: 4.0 }],
+            arrows: [{ type: 'run', x1: 18.2, z1: 0.4, x2: 11.8, z2: -7.2 }]
+          },
+          {
+            title: 'Sideline Trap!',
+            tip: '3. Trap together near half-court! Hands wide to block the pass—teammates jump passing lanes.',
+            ball: { x: 4.2, z: -11.8 },
+            players: { 1: { x: 4.6, z: -10.2 }, 2: { x: 2.4, z: -11.2 }, 3: { x: 1.2, z: -1.8 }, 4: { x: -4.2, z: -7.8 }, 5: { x: -14.8, z: 0 } },
+            opps: [{ x: 4.2, z: -11.8 }, { x: 7.5, z: -10.0 }, { x: 1.8, z: 4.5 }, { x: -3.2, z: -8.6 }, { x: -10.5, z: 2.2 }],
+            zones: [{ x: 3.5, z: -10.7, rx: 4.2, rz: 4.2 }, { x: 2.4, z: -11.2, rx: 2.8, rz: 2.8 }, { x: 1.2, z: -1.8, rx: 3.4, rz: 3.4 }, { x: -4.2, z: -7.8, rx: 3.4, rz: 3.4 }, { x: -14.8, z: 0, rx: 4.5, rz: 4.5 }],
+            arrows: []
+          },
+          {
+            title: 'Recover & Sprint Back',
+            tip: '4. Read the panic pass for a steal—or if they break out, sprint straight back into the paint!',
+            ball: { x: -2.2, z: -6.8 },
+            players: { 1: { x: -1.5, z: -4.2 }, 2: { x: -6.2, z: -8.2 }, 3: { x: -9.8, z: 3.2 }, 4: { x: -5.2, z: -7.2 }, 5: { x: -18.2, z: 0 } },
+            opps: [{ x: 0.5, z: -11.0 }, { x: -4.8, z: -9.2 }, { x: -8.5, z: 6.2 }, { x: -3.5, z: -6.5 }, { x: -14.2, z: 2.5 }],
+            zones: [{ x: -1.5, z: -4.2, rx: 3.1, rz: 3.1 }, { x: -6.2, z: -8.2, rx: 3.1, rz: 3.1 }, { x: -9.8, z: 3.2, rx: 3.1, rz: 3.1 }, { x: -5.2, z: -7.2, rx: 3.1, rz: 3.1 }, { x: -18.2, z: 0, rx: 4.2, rz: 4.2 }],
+            arrows: [{ type: 'run', x1: -1.5, z1: -4.2, x2: -11.0, z2: -2.0 }]
+          }
+        ]
+      },
+      {
+        id: '212',
+        label: '2-1-2 Zone',
+        badge: 'Half-Court Zone',
+        title: '2-1-2 Zone Defense',
+        rule: 'Guard your area—don’t chase! Hands up and shout when the ball moves.',
+        isPress: false,
+        phases: [
+          {
+            title: 'Base 2-1-2 Shell',
+            tip: '1. Two Guards up top, one Post in the middle of the paint, and two players low on the blocks.',
+            ball: { x: -5.0, z: 0 },
+            players: { 1: { x: -9.8, z: -4.2 }, 2: { x: -9.8, z: 4.2 }, 5: { x: -15.8, z: 0 }, 3: { x: -20.5, z: -6.2 }, 4: { x: -20.5, z: 6.2 } },
+            opps: [{ x: -5.0, z: 0 }, { x: -10.8, z: -9.8 }, { x: -10.8, z: 9.8 }, { x: -19.8, z: -9.2 }, { x: -19.8, z: 9.2 }],
+            zones: [{ x: -9.8, z: -4.6, rx: 3.8, rz: 4.0 }, { x: -9.8, z: 4.6, rx: 3.8, rz: 4.0 }, { x: -15.8, z: 0, rx: 3.6, rz: 3.8 }, { x: -20.5, z: -6.5, rx: 3.6, rz: 4.0 }, { x: -20.5, z: 6.5, rx: 3.6, rz: 4.0 }],
+            arrows: []
+          },
+          {
+            title: 'Shift Left Wing',
+            tip: '2. Ball goes left! Top Guard pressures out, other Guard drops to the elbow, and middle Post slides to help.',
+            ball: { x: -10.8, z: -9.8 },
+            players: { 1: { x: -11.2, z: -7.8 }, 2: { x: -11.2, z: 0.8 }, 5: { x: -16.2, z: -2.8 }, 3: { x: -20.2, z: -7.8 }, 4: { x: -20.2, z: 3.8 } },
+            opps: [{ x: -5.4, z: -1.0 }, { x: -10.8, z: -9.8 }, { x: -11.2, z: 9.6 }, { x: -19.8, z: -9.5 }, { x: -19.8, z: 8.8 }],
+            zones: [{ x: -11.2, z: -7.8, rx: 3.8, rz: 3.8 }, { x: -11.2, z: 0.8, rx: 3.8, rz: 3.8 }, { x: -16.2, z: -2.8, rx: 3.6, rz: 3.8 }, { x: -20.2, z: -7.8, rx: 3.6, rz: 3.8 }, { x: -20.2, z: 3.8, rx: 3.6, rz: 3.8 }],
+            arrows: [{ type: 'pass', x1: -5.0, z1: 0, x2: -10.4, z2: -9.5 }]
+          },
+          {
+            title: 'Drop to Corner',
+            tip: '3. Pass hits the corner! Low defender closes out, middle Post covers the near block, weak-side protects the rim.',
+            ball: { x: -19.8, z: -9.5 },
+            players: { 1: { x: -13.2, z: -6.8 }, 2: { x: -12.6, z: 1.5 }, 5: { x: -18.2, z: -3.5 }, 3: { x: -20.2, z: -8.6 }, 4: { x: -20.6, z: 1.8 } },
+            opps: [{ x: -6.0, z: -1.2 }, { x: -11.5, z: -9.5 }, { x: -11.8, z: 9.5 }, { x: -19.8, z: -9.5 }, { x: -19.5, z: 8.2 }],
+            zones: [{ x: -13.2, z: -6.8, rx: 3.6, rz: 3.6 }, { x: -12.6, z: 1.5, rx: 3.6, rz: 3.6 }, { x: -18.2, z: -3.5, rx: 3.6, rz: 3.6 }, { x: -20.2, z: -8.6, rx: 3.6, rz: 3.6 }, { x: -20.6, z: 1.8, rx: 3.6, rz: 3.6 }],
+            arrows: [{ type: 'pass', x1: -10.8, z1: -9.8, x2: -19.4, z2: -9.5 }]
+          },
+          {
+            title: 'Box Out the Paint',
+            tip: '4. Shot goes up! Squeeze together around the rim, box out any red jersey, and rebound!',
+            ball: { x: -22.2, z: 0 },
+            players: { 1: { x: -13.2, z: -3.2 }, 2: { x: -13.2, z: 3.2 }, 5: { x: -19.2, z: 0 }, 3: { x: -20.8, z: -4.2 }, 4: { x: -20.8, z: 4.2 } },
+            opps: [{ x: -8.5, z: -0.5 }, { x: -14.2, z: -5.8 }, { x: -14.2, z: 5.8 }, { x: -19.2, z: -5.6 }, { x: -19.2, z: 5.6 }],
+            zones: [{ x: -13.2, z: -3.2, rx: 3.4, rz: 3.4 }, { x: -13.2, z: 3.2, rx: 3.4, rz: 3.4 }, { x: -19.2, z: 0, rx: 3.4, rz: 3.4 }, { x: -20.8, z: -4.2, rx: 3.4, rz: 3.4 }, { x: -20.8, z: 4.2, rx: 3.4, rz: 3.4 }],
+            arrows: []
+          }
+        ]
+      },
+      {
+        id: '221press',
+        label: '2-2-1 Press',
+        badge: 'Full-Court Trap',
+        title: '2-2-1 Full-Court Press',
+        rule: 'Steer them to the sideline, trap together, and never give up a deep layup!',
+        isPress: true,
+        phases: [
+          {
+            title: 'Set the 2-2-1',
+            tip: '1. Two Guards up front, two defenders at half-court sidelines, and one Post deep as safety.',
+            ball: { x: 21.0, z: 0 },
+            players: { 1: { x: 14.0, z: -4.8 }, 2: { x: 14.0, z: 4.8 }, 3: { x: 0.5, z: -7.5 }, 4: { x: 0.5, z: 7.5 }, 5: { x: -16.5, z: 0 } },
+            opps: [{ x: 21.0, z: 0 }, { x: 12.2, z: -9.5 }, { x: 12.2, z: 9.5 }, { x: 2.2, z: -2.0 }, { x: -8.5, z: 2.0 }],
+            zones: [{ x: 14.0, z: -5.0, rx: 4.2, rz: 4.2 }, { x: 14.0, z: 5.0, rx: 4.2, rz: 4.2 }, { x: 0.5, z: -8.0, rx: 4.2, rz: 4.2 }, { x: 0.5, z: 8.0, rx: 4.2, rz: 4.2 }, { x: -16.5, z: 0, rx: 4.6, rz: 5.4 }],
+            arrows: []
+          },
+          {
+            title: 'Force to Sideline',
+            tip: '2. Ball goes left! Front defender steers the dribbler toward the sideline while the other guards the middle.',
+            ball: { x: 12.2, z: -9.5 },
+            players: { 1: { x: 11.4, z: -7.8 }, 2: { x: 10.6, z: -1.8 }, 3: { x: 4.2, z: -8.5 }, 4: { x: 0.5, z: 1.8 }, 5: { x: -15.5, z: -1.5 } },
+            opps: [{ x: 18.0, z: -1.5 }, { x: 12.2, z: -9.5 }, { x: 10.8, z: 8.5 }, { x: 2.0, z: -1.2 }, { x: -8.5, z: 1.5 }],
+            zones: [{ x: 11.4, z: -7.8, rx: 3.8, rz: 3.8 }, { x: 10.6, z: -1.8, rx: 3.8, rz: 3.8 }, { x: 4.2, z: -8.5, rx: 4.0, rz: 4.0 }, { x: 0.5, z: 1.8, rx: 4.0, rz: 4.0 }, { x: -15.5, z: -1.5, rx: 4.6, rz: 5.2 }],
+            arrows: [{ type: 'run', x1: 14.0, z1: -4.8, x2: 11.4, z2: -7.8 }]
+          },
+          {
+            title: 'Double-Team Trap',
+            tip: '3. Trap hard at half-court! Middle defender jumps the middle pass while the far side protects cross-court.',
+            ball: { x: 5.2, z: -11.2 },
+            players: { 1: { x: 6.2, z: -9.8 }, 3: { x: 3.4, z: -10.8 }, 2: { x: 6.5, z: -1.2 }, 4: { x: -1.8, z: 0.5 }, 5: { x: -15.8, z: -2.5 } },
+            opps: [{ x: 12.0, z: -4.2 }, { x: 5.2, z: -11.2 }, { x: 8.5, z: 7.5 }, { x: -0.5, z: -3.2 }, { x: -9.5, z: 2.2 }],
+            zones: [{ x: 4.8, z: -10.3, rx: 4.4, rz: 4.4 }, { x: 3.4, z: -10.8, rx: 2.8, rz: 2.8 }, { x: 6.5, z: -1.2, rx: 3.8, rz: 3.8 }, { x: -1.8, z: 0.5, rx: 4.0, rz: 4.0 }, { x: -15.8, z: -2.5, rx: 4.6, rz: 5.2 }],
+            arrows: []
+          },
+          {
+            title: 'Sprint Back to Paint',
+            tip: '4. If they pass out of the trap, everyone sprints back below the ball to protect the basket!',
+            ball: { x: -4.2, z: 1.2 },
+            players: { 1: { x: -6.5, z: -3.2 }, 2: { x: -7.5, z: 2.5 }, 3: { x: -11.5, z: -5.5 }, 4: { x: -12.0, z: 5.8 }, 5: { x: -19.2, z: 0 } },
+            opps: [{ x: 0.5, z: -3.5 }, { x: 1.2, z: -10.2 }, { x: -2.2, z: 6.8 }, { x: -4.2, z: 1.2 }, { x: -14.2, z: 2.8 }],
+            zones: [{ x: -6.5, z: -3.2, rx: 3.4, rz: 3.4 }, { x: -7.5, z: 2.5, rx: 3.4, rz: 3.4 }, { x: -11.5, z: -5.5, rx: 3.5, rz: 3.5 }, { x: -12.0, z: 5.8, rx: 3.5, rz: 3.5 }, { x: -19.2, z: 0, rx: 4.3, rz: 4.3 }],
+            arrows: [{ type: 'run', x1: 3.4, z1: -10.8, x2: -10.5, z2: -5.5 }]
+          }
+        ]
+      },
+      {
+        id: '212press',
+        label: '2-1-2 Press',
+        badge: 'Full-Court 2-1-2 Press',
+        title: '2-1-2 Full-Court Press',
+        rule: 'Front two steer to the sideline, middle protects center court, back two stop layups!',
+        isPress: true,
+        phases: [
+          {
+            title: 'Set 2-1-2 Press',
+            tip: '1. Front 2 pick up above the 3-point line, 1 patrols center court, and 2 Posts guard the deep lane.',
+            ball: { x: 21.8, z: 0 },
+            players: { 1: { x: 14.5, z: -5.2 }, 2: { x: 14.5, z: 5.2 }, 3: { x: 2.5, z: 0 }, 4: { x: -11.5, z: -6.5 }, 5: { x: -11.5, z: 6.5 } },
+            opps: [{ x: 21.8, z: 0 }, { x: 13.0, z: -9.8 }, { x: 13.0, z: 9.8 }, { x: 2.2, z: -5.0 }, { x: -8.5, z: 4.5 }],
+            zones: [{ x: 14.5, z: -5.2, rx: 4.2, rz: 4.2 }, { x: 14.5, z: 5.2, rx: 4.2, rz: 4.2 }, { x: 2.5, z: 0, rx: 4.6, rz: 4.6 }, { x: -11.5, z: -6.5, rx: 4.2, rz: 4.2 }, { x: -11.5, z: 6.5, rx: 4.2, rz: 4.2 }],
+            arrows: []
+          },
+          {
+            title: 'Steer to Wing',
+            tip: '2. Ball swings right! Right front Guard traps the sideline while the middle defender jumps toward the ball side.',
+            ball: { x: 13.0, z: 9.8 },
+            players: { 1: { x: 11.2, z: 1.5 }, 2: { x: 12.2, z: 8.2 }, 3: { x: 5.2, z: 6.8 }, 4: { x: -10.5, z: -2.2 }, 5: { x: -12.5, z: 7.5 } },
+            opps: [{ x: 17.5, z: 1.8 }, { x: 11.5, z: -8.5 }, { x: 13.0, z: 9.8 }, { x: 2.8, z: 6.2 }, { x: -8.0, z: 3.5 }],
+            zones: [{ x: 11.2, z: 1.5, rx: 4.0, rz: 4.0 }, { x: 12.2, z: 8.2, rx: 4.0, rz: 4.0 }, { x: 5.2, z: 6.8, rx: 4.2, rz: 4.2 }, { x: -10.5, z: -2.2, rx: 4.2, rz: 4.2 }, { x: -12.5, z: 7.5, rx: 4.2, rz: 4.2 }],
+            arrows: [{ type: 'pass', x1: 21.8, z1: 0, x2: 13.5, z2: 9.2 }]
+          },
+          {
+            title: 'Double-Team Trap',
+            tip: '3. Trap hard at the sideline! Keep hands high—back two shift over to stop any long diagonal pass.',
+            ball: { x: 6.5, z: 11.2 },
+            players: { 2: { x: 7.2, z: 9.6 }, 3: { x: 4.8, z: 10.6 }, 1: { x: 7.5, z: 1.8 }, 4: { x: -12.2, z: -1.8 }, 5: { x: -13.5, z: 6.8 } },
+            opps: [{ x: 12.8, z: 4.2 }, { x: 8.5, z: -7.5 }, { x: 6.5, z: 11.2 }, { x: 0.5, z: 3.8 }, { x: -9.5, z: 2.2 }],
+            zones: [{ x: 6.0, z: 10.1, rx: 4.5, rz: 4.5 }, { x: 4.8, z: 10.6, rx: 2.8, rz: 2.8 }, { x: 7.5, z: 1.8, rx: 4.0, rz: 4.0 }, { x: -12.2, z: -1.8, rx: 4.2, rz: 4.2 }, { x: -13.5, z: 6.8, rx: 4.2, rz: 4.2 }],
+            arrows: []
+          },
+          {
+            title: 'Drop Back to Paint',
+            tip: '4. If they break the press, sprint straight back into our half-court zone and protect the paint!',
+            ball: { x: -4.8, z: 0 },
+            players: { 1: { x: -9.8, z: -4.2 }, 2: { x: -9.8, z: 4.2 }, 3: { x: -15.8, z: 0 }, 4: { x: -20.5, z: -6.0 }, 5: { x: -20.5, z: 6.0 } },
+            opps: [{ x: -4.8, z: 0 }, { x: -10.5, z: -9.2 }, { x: -10.5, z: 9.2 }, { x: -16.5, z: -5.2 }, { x: -17.5, z: 5.2 }],
+            zones: [{ x: -9.8, z: -4.2, rx: 3.6, rz: 3.6 }, { x: -9.8, z: 4.2, rx: 3.6, rz: 3.6 }, { x: -15.8, z: 0, rx: 3.6, rz: 3.6 }, { x: -20.5, z: -6.0, rx: 3.8, rz: 3.8 }, { x: -20.5, z: 6.0, rx: 3.8, rz: 3.8 }],
+            arrows: []
+          }
+        ]
+      },
+      {
+        id: '32inbound',
+        label: '3-2 Zone (Inbound)',
+        badge: 'Inbound Defense • 3-2 Shell',
+        title: '3-2 Zone Inbound Defense',
+        rule: 'Three defenders guard the paint & quick passes, two Posts guard the baseline and box out!',
+        isPress: false,
+        phases: [
+          {
+            title: 'Set 3-2 Shell',
+            tip: '1. On an opponent baseline inbound, 3 Guards form a line across the elbows/middle while 2 Posts protect the low blocks.',
+            ball: { x: -24.4, z: -3.5 },
+            players: { 1: { x: -14.2, z: -6.5 }, 2: { x: -13.5, z: 0 }, 3: { x: -14.2, z: 6.5 }, 4: { x: -20.5, z: -4.2 }, 5: { x: -20.5, z: 4.2 } },
+            opps: [{ x: -24.4, z: -3.5 }, { x: -18.2, z: -8.5 }, { x: -17.5, z: -2.0 }, { x: -17.5, z: 3.5 }, { x: -18.2, z: 8.5 }],
+            zones: [{ x: -14.2, z: -6.5, rx: 3.6, rz: 3.8 }, { x: -13.5, z: 0, rx: 3.6, rz: 3.8 }, { x: -14.2, z: 6.5, rx: 3.6, rz: 3.8 }, { x: -20.5, z: -4.2, rx: 3.6, rz: 4.0 }, { x: -20.5, z: 4.2, rx: 3.6, rz: 4.0 }],
+            arrows: [{ type: 'pass', x1: -24.4, z1: -3.5, x2: -18.5, z2: -8.2 }]
+          },
+          {
+            title: 'Deny Quick Corner',
+            tip: '2. Ball goes to the ball-side corner! Near Post closes out with hands high while the 3 Guards slide over to seal the lane.',
+            ball: { x: -18.2, z: -8.5 },
+            players: { 1: { x: -15.2, z: -7.5 }, 2: { x: -14.5, z: -1.8 }, 3: { x: -15.2, z: 4.8 }, 4: { x: -19.8, z: -6.8 }, 5: { x: -20.5, z: 1.8 } },
+            opps: [{ x: -21.8, z: -4.2 }, { x: -18.2, z: -8.5 }, { x: -17.2, z: -1.2 }, { x: -16.8, z: 4.2 }, { x: -17.8, z: 8.2 }],
+            zones: [{ x: -15.2, z: -7.5, rx: 3.6, rz: 3.8 }, { x: -14.5, z: -1.8, rx: 3.6, rz: 3.8 }, { x: -15.2, z: 4.8, rx: 3.6, rz: 3.8 }, { x: -19.8, z: -6.8, rx: 3.6, rz: 3.8 }, { x: -20.5, z: 1.8, rx: 3.6, rz: 3.8 }],
+            arrows: [{ type: 'run', x1: -14.2, z1: -6.5, x2: -15.2, z2: -7.5 }, { type: 'run', x1: -20.5, z1: 4.2, x2: -20.5, z2: 1.8 }]
+          },
+          {
+            title: 'Protect the Paint',
+            tip: '3. If they swing the ball back toward the middle, the weak-side Guard steps up and both Posts lock down the front of the rim.',
+            ball: { x: -14.0, z: -1.2 },
+            players: { 1: { x: -14.8, z: -5.5 }, 2: { x: -15.2, z: -0.8 }, 3: { x: -15.2, z: 4.5 }, 4: { x: -20.2, z: -4.2 }, 5: { x: -20.2, z: 3.5 } },
+            opps: [{ x: -19.2, z: -4.5 }, { x: -17.5, z: -8.2 }, { x: -14.0, z: -1.2 }, { x: -16.2, z: 4.5 }, { x: -17.8, z: 8.2 }],
+            zones: [{ x: -14.8, z: -5.5, rx: 3.5, rz: 3.6 }, { x: -15.2, z: -0.8, rx: 3.5, rz: 3.6 }, { x: -15.2, z: 4.5, rx: 3.5, rz: 3.6 }, { x: -20.2, z: -4.2, rx: 3.6, rz: 3.8 }, { x: -20.2, z: 3.5, rx: 3.6, rz: 3.8 }],
+            arrows: []
+          },
+          {
+            title: 'Box Out & Rebound',
+            tip: '4. Shot goes up! Shout "SHOT!", keep all red jerseys behind you, and grab the defensive rebound with two hands.',
+            ball: { x: -22.2, z: 0 },
+            players: { 1: { x: -14.5, z: -3.2 }, 2: { x: -15.2, z: 0 }, 3: { x: -14.5, z: 3.2 }, 4: { x: -20.5, z: -3.8 }, 5: { x: -20.5, z: 3.8 } },
+            opps: [{ x: -18.2, z: -4.2 }, { x: -17.0, z: -6.8 }, { x: -13.2, z: 0 }, { x: -16.8, z: 6.2 }, { x: -19.0, z: 5.5 }],
+            zones: [{ x: -14.5, z: -3.2, rx: 3.4, rz: 3.4 }, { x: -15.2, z: 0, rx: 3.4, rz: 3.4 }, { x: -14.5, z: 3.2, rx: 3.4, rz: 3.4 }, { x: -20.5, z: -3.8, rx: 3.4, rz: 3.4 }, { x: -20.5, z: 3.8, rx: 3.4, rz: 3.4 }],
+            arrows: []
+          }
+        ]
+      }
+    ];
+
+    // ===================== DATA: INBOUNDS (3 OFFENSIVE PLAYS, 4-PHASE ANIMATED) =====================
+    const INBOUNDS = [
+      {
+        id: 'stack',
+        label: 'Stack',
+        badge: 'Baseline Inbound (BLOB)',
+        title: 'Stack Inbound Play',
+        rule: 'Slap the ball and break in order: G ball side, P across, P crash down, G get open!',
+        phases: [
+          {
+            title: 'Set the Stack (G-P-P-G)',
+            tip: '1. Inbounder (G) stands out of bounds beside the hoop. Four teammates line up shoulder-to-shoulder on the ball-side lane line: front Guard (2), Post (4), Post (5), and back Guard (3).',
+            ball: { x: 25.4, z: 3.6 },
+            players: { 1: { x: 25.4, z: 3.6 }, 2: { x: 21.8, z: 4.8 }, 4: { x: 19.6, z: 4.8 }, 5: { x: 17.4, z: 4.8 }, 3: { x: 15.2, z: 4.8 } },
+            opps: [{ x: 23.0, z: 3.0 }, { x: 21.0, z: 3.0 }, { x: 19.0, z: 3.0 }, { x: 17.0, z: 3.0 }, { x: 15.0, z: 3.0 }],
+            arrows: []
+          },
+          {
+            title: 'Break Out in Order',
+            tip: '2. On the slap: 1st Guard (G) goes out to the ball-side corner/wing, 2nd Post (P) cuts across the lane to the opposite block, 3rd Post (P) crashes down to the hoop, and 4th Guard (G) breaks out to get open!',
+            ball: { x: 25.4, z: 3.6 },
+            players: { 1: { x: 25.4, z: 3.6 }, 2: { x: 22.8, z: 10.6 }, 4: { x: 21.2, z: -4.2 }, 5: { x: 21.4, z: 2.2 }, 3: { x: 12.6, z: 1.5 } },
+            opps: [{ x: 22.6, z: 3.2 }, { x: 21.8, z: 9.2 }, { x: 20.6, z: -2.8 }, { x: 20.4, z: 1.4 }, { x: 14.5, z: 0.8 }],
+            arrows: [
+              { type: 'run', x1: 21.8, z1: 4.8, x2: 22.8, z2: 10.2 },
+              { type: 'run', x1: 19.6, z1: 4.8, x2: 21.2, z2: -3.6 },
+              { type: 'run', x1: 17.4, z1: 4.8, x2: 21.1, z2: 2.2 },
+              { type: 'run', x1: 15.2, z1: 4.8, x2: 12.8, z2: 1.7 }
+            ]
+          },
+          {
+            title: 'Hit the Open Player',
+            tip: '3. Look first for the crashing Post (P) at the hoop or the Post (P) across the lane—otherwise hit the ball-side Guard (G) or safety Guard (G) getting open!',
+            ball: { x: 21.2, z: 2.2 },
+            players: { 1: { x: 23.8, z: 3.6 }, 2: { x: 22.8, z: 10.6 }, 4: { x: 21.2, z: -4.2 }, 5: { x: 21.4, z: 2.2 }, 3: { x: 12.6, z: 1.5 } },
+            opps: [{ x: 22.2, z: 3.6 }, { x: 21.8, z: 9.2 }, { x: 20.2, z: -2.5 }, { x: 20.2, z: 1.4 }, { x: 14.5, z: 0.8 }],
+            arrows: [{ type: 'pass', x1: 25.0, z1: 3.6, x2: 21.7, z2: 2.3 }]
+          },
+          {
+            title: 'Score or Reset',
+            tip: '4. Finish strong at the rim if open! If defended, kick out to either Guard (G) to start the offense.',
+            ball: { x: 22.4, z: 0.4 },
+            players: { 1: { x: 21.8, z: 6.2 }, 2: { x: 22.5, z: 10.6 }, 4: { x: 21.0, z: -4.2 }, 5: { x: 22.2, z: 0.5 }, 3: { x: 11.8, z: 1.2 } },
+            opps: [{ x: 21.2, z: 4.8 }, { x: 21.5, z: 9.0 }, { x: 20.4, z: -2.6 }, { x: 20.8, z: 0.2 }, { x: 13.8, z: 0.8 }],
+            arrows: []
+          }
+        ]
+      },
+      {
+        id: 'box',
+        label: 'Box',
+        badge: 'Baseline Inbound (BLOB)',
+        title: 'Box Inbound Play',
+        rule: 'Set solid screens across the lane and keep your hands up ready to catch!',
+        phases: [
+          {
+            title: 'Set the Box',
+            tip: '1. Four players form a box at the two elbows and two low blocks. Inbounder (G) stands beside the hoop.',
+            ball: { x: 25.4, z: 3.8 },
+            players: { 1: { x: 25.4, z: 3.8 }, 2: { x: 14.8, z: -4.8 }, 3: { x: 14.8, z: 4.8 }, 4: { x: 21.2, z: -4.8 }, 5: { x: 21.2, z: 4.8 } },
+            opps: [{ x: 23.0, z: 3.0 }, { x: 16.0, z: -4.0 }, { x: 16.0, z: 4.0 }, { x: 20.5, z: -3.5 }, { x: 20.5, z: 3.5 }],
+            arrows: []
+          },
+          {
+            title: 'Cross-Screen & Pop',
+            tip: '2. Low Posts screen across for each other! One pops out to the ball-side corner while the top Guard dives toward the rim.',
+            ball: { x: 25.4, z: 3.8 },
+            players: { 1: { x: 25.4, z: 3.8 }, 2: { x: 19.5, z: -2.2 }, 3: { x: 12.2, z: 6.5 }, 4: { x: 21.2, z: 3.6 }, 5: { x: 22.0, z: -8.5 } },
+            opps: [{ x: 22.8, z: 3.2 }, { x: 18.8, z: -1.0 }, { x: 13.5, z: 5.5 }, { x: 20.2, z: 2.2 }, { x: 21.2, z: -7.0 }],
+            arrows: [
+              { type: 'run', x1: 21.2, z1: -4.8, x2: 21.2, z2: 3.0 },
+              { type: 'run', x1: 14.8, z1: -4.8, x2: 19.0, z2: -2.2 },
+              { type: 'run', x1: 21.2, z1: 4.8, x2: 22.0, z2: -8.0 }
+            ]
+          },
+          {
+            title: 'Pass to Open Option',
+            tip: '3. Hit the Post flashing right in front of the basket, or pass safely out to the Guard on the wing.',
+            ball: { x: 21.2, z: 3.4 },
+            players: { 1: { x: 23.6, z: 4.5 }, 2: { x: 20.2, z: -2.2 }, 3: { x: 12.2, z: 6.5 }, 4: { x: 21.2, z: 3.6 }, 5: { x: 22.0, z: -8.5 } },
+            opps: [{ x: 22.5, z: 3.5 }, { x: 19.2, z: -1.2 }, { x: 13.5, z: 5.5 }, { x: 20.0, z: 2.2 }, { x: 21.2, z: -7.0 }],
+            arrows: [{ type: 'pass', x1: 25.0, z1: 3.8, x2: 21.6, z2: 3.6 }]
+          },
+          {
+            title: 'Finish or Swing',
+            tip: '4. Take the quick layup off the glass, or swing back to the top Guard to set up the offense.',
+            ball: { x: 22.4, z: 0.4 },
+            players: { 1: { x: 21.5, z: 8.5 }, 2: { x: 20.6, z: -3.2 }, 3: { x: 11.2, z: 3.5 }, 4: { x: 22.2, z: 0.5 }, 5: { x: 21.8, z: -8.8 } },
+            opps: [{ x: 20.8, z: 7.0 }, { x: 19.8, z: -2.2 }, { x: 12.8, z: 3.0 }, { x: 20.8, z: 0.2 }, { x: 20.8, z: -7.2 }],
+            arrows: []
+          }
+        ]
+      },
+      {
+        id: 'flat',
+        label: 'Flat',
+        badge: 'Baseline Inbound (BLOB)',
+        title: 'Flat Inbound Play',
+        rule: 'Spread across the free-throw line, curl tight, and give the inbounder a big target!',
+        phases: [
+          {
+            title: '4-Across Alignment',
+            tip: '1. Four players spread flat across the free-throw line extended. Inbounder (G) stands beneath the hoop side.',
+            ball: { x: 25.4, z: 2.8 },
+            players: { 1: { x: 25.4, z: 2.8 }, 2: { x: 15.0, z: -9.5 }, 3: { x: 15.0, z: -3.2 }, 4: { x: 15.0, z: 3.2 }, 5: { x: 15.0, z: 9.5 } },
+            opps: [{ x: 23.0, z: 2.2 }, { x: 16.5, z: -8.2 }, { x: 16.5, z: -2.6 }, { x: 16.5, z: 2.6 }, { x: 16.5, z: 8.2 }],
+            arrows: []
+          },
+          {
+            title: 'Curl, Pop & Flare',
+            tip: '2. Inside Post curls to the hoop, outside wing flares to the corner, and the safety Guard pops back to half-court!',
+            ball: { x: 25.4, z: 2.8 },
+            players: { 1: { x: 25.4, z: 2.8 }, 2: { x: 20.8, z: -9.2 }, 3: { x: 11.2, z: -0.5 }, 4: { x: 20.5, z: 2.0 }, 5: { x: 21.0, z: 10.2 } },
+            opps: [{ x: 22.8, z: 2.5 }, { x: 19.6, z: -7.8 }, { x: 12.8, z: -0.2 }, { x: 19.5, z: 1.0 }, { x: 19.8, z: 8.5 }],
+            arrows: [
+              { type: 'run', x1: 15.0, z1: -9.5, x2: 20.4, z2: -8.8 },
+              { type: 'run', x1: 15.0, z1: -3.2, x2: 11.5, z2: -0.5 },
+              { type: 'run', x1: 15.0, z1: 3.2, x2: 20.2, z2: 2.0 },
+              { type: 'run', x1: 15.0, z1: 9.5, x2: 20.6, z2: 10.0 }
+            ]
+          },
+          {
+            title: 'Quick Entry Pass',
+            tip: '3. Hit the curling Post right in front of the rim, or kick out safely to the flaring wing or corner.',
+            ball: { x: 20.5, z: 2.0 },
+            players: { 1: { x: 23.6, z: 3.6 }, 2: { x: 20.8, z: -9.2 }, 3: { x: 11.2, z: -0.5 }, 4: { x: 20.5, z: 2.0 }, 5: { x: 21.0, z: 10.2 } },
+            opps: [{ x: 22.5, z: 3.0 }, { x: 19.6, z: -7.8 }, { x: 12.8, z: -0.2 }, { x: 19.8, z: 1.0 }, { x: 19.8, z: 8.5 }],
+            arrows: [{ type: 'pass', x1: 25.0, z1: 2.8, x2: 20.9, z2: 2.1 }]
+          },
+          {
+            title: 'Score or Swing',
+            tip: '4. Take the open layup, kick out to a corner Guard, or swing back up top to reset the offense.',
+            ball: { x: 20.8, z: 1.8 },
+            players: { 1: { x: 21.5, z: 8.8 }, 2: { x: 20.5, z: -9.2 }, 3: { x: 10.5, z: 0.5 }, 4: { x: 20.8, z: 1.8 }, 5: { x: 20.5, z: 10.2 } },
+            opps: [{ x: 20.0, z: 7.4 }, { x: 19.5, z: -7.8 }, { x: 12.2, z: 0.2 }, { x: 20.0, z: 0.8 }, { x: 19.5, z: 8.5 }],
+            arrows: []
+          }
+        ]
+      }
+    ];
+
+    // ===================== APP STATE =====================
+    const state = {
+      viewMode: '2d', // '2d' | '3d'
+      activeTab: 'positions', // 'positions' | 'defenses' | 'inbounds'
+      selectedPosRole: 'G', // 'G' | 'P'
+      selectedDefId: 'm2m',
+      selectedInboundId: 'stack',
+      activeCam: 'sideline',
+      progress: 0, // 0..3
+      isPlaying: false,
+      loop: true,
+      showLabels: true
+    };
+
+    const CAM_PRESETS = {
+      overhead: { pos: [0, 52, 0.1], target: [0, 0, 0] },
+      sideline: { pos: [0, 22, 37], target: [0, 0, 0] },
+      hoop:     { pos: [35, 9.5, 0], target: [6, 1.5, 0] },
+      orbit:    { pos: [20, 18, 28], target: [2, 0, 0] }
+    };
+    let camLerp = null;
+    let lastFrameTime = null;
+
+    // Three.js state
+    let threeInitialized = false;
+    let scene, camera, renderer, controls, raycaster, pointer;
+    let playerMeshes = {}; // 1..5 -> Group
+    let labelSprites = {}; // 1..5 -> Sprite
+    let oppMeshes = [];
+    let zonePool = [];
+    let ballMesh3d;
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+    function getActiveItem() {
+      if (state.activeTab === 'defenses') {
+        return DEFENSES.find(d => d.id === state.selectedDefId) || DEFENSES[0];
+      }
+      if (state.activeTab === 'inbounds') {
+        return INBOUNDS.find(i => i.id === state.selectedInboundId) || INBOUNDS[0];
+      }
+      return null;
+    }
+
+    // ===================== DOM REFERENCES =====================
+    const subPillsEl = document.getElementById('sub-pills');
+    const view2dWrapper = document.getElementById('view-2d-wrapper');
+    const view3dWrapper = document.getElementById('view-3d-wrapper');
+    const cameraBar = document.getElementById('camera-bar');
+    const playbackBar = document.getElementById('playback-bar');
+    const courtModeBadge = document.getElementById('court-mode-badge');
+    const legendOpp = document.getElementById('legend-opp');
+    const viewHint = document.getElementById('view-hint');
+    const btnView2d = document.getElementById('btn-view-2d');
+    const btnView3d = document.getElementById('btn-view-3d');
+
+    const svgZones = document.getElementById('svg-layer-zones');
+    const svgArrows = document.getElementById('svg-layer-arrows');
+    const svgOpps = document.getElementById('svg-layer-opps');
+    const svgPlayers = document.getElementById('svg-layer-players');
+    const svgBall = document.getElementById('svg-layer-ball');
+
+    const infoBadge = document.getElementById('info-badge');
+    const infoTitle = document.getElementById('info-title');
+    const infoSubtitle = document.getElementById('info-subtitle');
+    const infoListHeading = document.getElementById('info-list-heading');
+    const infoBullets = document.getElementById('info-bullets');
+    const infoRuleText = document.getElementById('info-rule-text');
+
+    const phaseIndicator = document.getElementById('phase-indicator');
+    const phaseShortTitle = document.getElementById('phase-short-title');
+    const phaseButtonsRow = document.getElementById('phase-buttons-row');
+    const playbackContextLabel = document.getElementById('playback-context-label');
+    const scrubber = document.getElementById('timeline-scrubber');
+    const iconPlay = document.getElementById('icon-play');
+    const iconPause = document.getElementById('icon-pause');
+    const labelPlay = document.getElementById('label-play');
+
+    // ===================== UI RENDERERS =====================
+    function renderSubPills() {
+      if (!subPillsEl) return;
+      subPillsEl.innerHTML = '';
+      let items = [];
+      let selected = null;
+      if (state.activeTab === 'positions') {
+        items = POSITIONS.map(p => ({ id: p.id, label: p.pill }));
+        selected = state.selectedPosRole;
+      } else if (state.activeTab === 'defenses') {
+        items = DEFENSES.map(d => ({ id: d.id, label: d.label }));
+        selected = state.selectedDefId;
+      } else {
+        items = INBOUNDS.map(i => ({ id: i.id, label: i.label }));
+        selected = state.selectedInboundId;
+      }
+
+      items.forEach(it => {
+        const active = it.id === selected;
+        const btn = document.createElement('button');
+        btn.className = `px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 ${
+          active
+            ? 'bg-orange-500/20 text-orange-300 border-orange-400/60 shadow'
+            : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+        }`;
+        btn.textContent = it.label;
+        btn.addEventListener('click', () => {
+          if (state.activeTab === 'positions') {
+            state.selectedPosRole = it.id;
+          } else if (state.activeTab === 'defenses') {
+            state.selectedDefId = it.id;
+            state.progress = 0;
+            state.isPlaying = false;
+            updatePlayBtn();
+            renderPhaseButtons();
+          } else {
+            state.selectedInboundId = it.id;
+            state.progress = 0;
+            state.isPlaying = false;
+            updatePlayBtn();
+            renderPhaseButtons();
+          }
+          renderSubPills();
+          syncAll();
+        });
+        subPillsEl.appendChild(btn);
+      });
+    }
+
+    function renderPhaseButtons() {
+      if (!phaseButtonsRow) return;
+      phaseButtonsRow.innerHTML = '';
+      const item = getActiveItem();
+      if (!item) return;
+      item.phases.forEach((ph, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'phase-pill px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border transition';
+        btn.textContent = `${idx + 1}. ${ph.title}`;
+        btn.addEventListener('click', () => {
+          state.isPlaying = false;
+          updatePlayBtn();
+          state.progress = idx;
+          syncAll();
+        });
+        phaseButtonsRow.appendChild(btn);
+      });
+    }
+
+    function updatePlayBtn() {
+      if (!iconPlay || !iconPause || !labelPlay) return;
+      iconPlay.classList.toggle('hidden', state.isPlaying);
+      iconPause.classList.toggle('hidden', !state.isPlaying);
+      labelPlay.textContent = state.isPlaying ? 'Pause' : 'Play';
+    }
+
+    // ===================== COMPUTE CURRENT FRAME =====================
+    function getFrameSnapshot() {
+      if (state.activeTab === 'positions') {
+        const pInfo = POSITIONS.find(p => p.id === state.selectedPosRole) || POSITIONS[0];
+        return {
+          mode: 'positions',
+          info: pInfo,
+          tokens: POSITION_TOKENS,
+          opps: [],
+          zones: POSITION_TOKENS.filter(t => t.role === state.selectedPosRole).map(t => ({
+            ...t.zone,
+            color: state.selectedPosRole === 'P' ? '#f97316' : '#38bdf8',
+            colorHex: state.selectedPosRole === 'P' ? 0xf97316 : 0x38bdf8
+          })),
+          arrows: [],
+          ball: { x: 7.5, z: 1.4 }
+        };
+      }
+
+      const item = getActiveItem();
+      const maxIdx = item.phases.length - 1;
+      const clamped = Math.max(0, Math.min(maxIdx, state.progress));
+      const i0 = Math.floor(clamped);
+      const i1 = Math.min(maxIdx, i0 + 1);
+      const t = easeInOut(clamped - i0);
+      const p0 = item.phases[i0];
+      const p1 = item.phases[i1];
+      const activeIdx = Math.round(clamped);
+      const activePhase = item.phases[activeIdx];
+
+      const tokens = [1, 2, 3, 4, 5].map(id => ({
+        id,
+        role: id >= 4 ? 'P' : 'G',
+        label: id >= 4 ? 'P' : 'G',
+        x: lerp(p0.players[id].x, p1.players[id].x, t),
+        z: lerp(p0.players[id].z, p1.players[id].z, t)
+      }));
+
+      const opps = (p0.opps || []).map((o, idx) => ({
+        x: lerp(o.x, (p1.opps && p1.opps[idx] ? p1.opps[idx].x : o.x), t),
+        z: lerp(o.z, (p1.opps && p1.opps[idx] ? p1.opps[idx].z : o.z), t)
+      }));
+
+      const zones = (p0.zones || []).map((z, idx) => {
+        const z1 = (p1.zones && p1.zones[idx]) ? p1.zones[idx] : z;
+        const press = !!item.isPress;
+        return {
+          x: lerp(z.x, z1.x, t),
+          z: lerp(z.z, z1.z, t),
+          rx: lerp(z.rx, z1.rx, t),
+          rz: lerp(z.rz, z1.rz, t),
+          color: press ? '#f97316' : '#38bdf8',
+          colorHex: press ? 0xf97316 : 0x38bdf8
+        };
+      });
+
+      return {
+        mode: state.activeTab,
+        item,
+        activeIdx,
+        activePhase,
+        maxIdx,
+        clamped,
+        tokens,
+        opps,
+        zones,
+        arrows: activePhase.arrows || [],
+        ball: {
+          x: lerp(p0.ball.x, p1.ball.x, t),
+          z: lerp(p0.ball.z, p1.ball.z, t)
+        }
+      };
+    }
+
+    // ===================== RENDER 2D SVG =====================
+    function render2D(snap) {
+      if (!svgZones || !svgArrows || !svgOpps || !svgPlayers || !svgBall) return;
+
+      // Zones
+      svgZones.innerHTML = snap.zones.map(z =>
+        `<ellipse cx="${z.x.toFixed(2)}" cy="${z.z.toFixed(2)}" rx="${z.rx.toFixed(2)}" ry="${z.rz.toFixed(2)}"
+          fill="${z.color}" fill-opacity="0.22" stroke="${z.color}" stroke-width="0.16" stroke-dasharray="0.6 0.4" />`
+      ).join('');
+
+      // Arrows
+      svgArrows.innerHTML = snap.arrows.map(a => {
+        if (a.type === 'pass') {
+          return `<line x1="${a.x1}" y1="${a.z1}" x2="${a.x2}" y2="${a.z2}" stroke="#facc15" stroke-width="0.26" stroke-dasharray="0.7 0.45" marker-end="url(#arrowPass2d)" />`;
+        }
+        return `<line x1="${a.x1}" y1="${a.z1}" x2="${a.x2}" y2="${a.z2}" stroke="#38bdf8" stroke-width="0.26" marker-end="url(#arrowRun2d)" />`;
+      }).join('');
+
+      // Opponents (Red)
+      svgOpps.innerHTML = snap.opps.map(o => `
+        <g transform="translate(${o.x.toFixed(2)}, ${o.z.toFixed(2)})" opacity="0.82">
+          <circle r="1.25" fill="#e11d48" stroke="#fecdd3" stroke-width="0.18" />
+        </g>
+      `).join('');
+
+      // Our Team (Navy w/ Sky/Orange border)
+      svgPlayers.innerHTML = snap.tokens.map(p => {
+        const isPosSel = snap.mode === 'positions' && p.role === state.selectedPosRole;
+        const stroke = p.role === 'P' ? '#f97316' : '#38bdf8';
+        const r = isPosSel ? 1.65 : 1.38;
+        return `
+          <g class="player-node-2d" data-role="${p.role}" transform="translate(${p.x.toFixed(2)}, ${p.z.toFixed(2)})">
+            ${isPosSel ? `<circle r="2.2" fill="none" stroke="${stroke}" stroke-width="0.22" stroke-opacity="0.8" />` : ''}
+            <circle r="${r}" fill="#0e1f2f" stroke="${stroke}" stroke-width="${isPosSel ? 0.28 : 0.22}" />
+            ${state.showLabels ? `<text text-anchor="middle" dy="0.48" font-size="1.28" font-weight="800" fill="#ffffff" pointer-events="none">${p.label}</text>` : ''}
+          </g>
+        `;
+      }).join('');
+
+      if (snap.mode === 'positions') {
+        svgPlayers.querySelectorAll('.player-node-2d').forEach(el => {
+          el.addEventListener('click', () => {
+            state.selectedPosRole = el.dataset.role;
+            renderSubPills();
+            syncAll();
+          });
+        });
+      }
+
+      // Basketball
+      svgBall.innerHTML = `
+        <g transform="translate(${snap.ball.x.toFixed(2)}, ${snap.ball.z.toFixed(2)})">
+          <circle r="0.68" fill="#f97316" stroke="#0f172a" stroke-width="0.14" />
+        </g>
+      `;
+    }
+
+    // ===================== THREE.JS 3D ENGINE =====================
+    function createCourtTexture3D() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2048;
+      canvas.height = 1152;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+
+      ctx.fillStyle = '#d4a36a';
+      ctx.fillRect(0, 0, W, H);
+      for (let y = 0; y < H; y += 24) {
+        const colors = ['#d6a66e', '#ce9c63', '#dba972', '#c8955c', '#d2a168'];
+        ctx.fillStyle = colors[(y / 24) % 5];
+        ctx.fillRect(0, y, W, 24);
+      }
+
+      const padX = 88, padY = 64;
+      const cw = W - padX * 2, ch = H - padY * 2;
+      const keyW = cw * 0.205, keyH = ch * 0.34, keyY = (H - keyH) / 2;
+
+      ctx.fillStyle = 'rgba(14, 31, 47, 0.88)';
+      ctx.fillRect(padX, keyY, keyW, keyH);
+      ctx.fillRect(padX + cw - keyW, keyY, keyW, keyH);
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(padX, padY, cw, ch);
+      ctx.beginPath(); ctx.moveTo(W / 2, padY); ctx.lineTo(W / 2, padY + ch); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, ch * 0.13, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeRect(padX, keyY, keyW, keyH);
+      ctx.strokeRect(padX + cw - keyW, keyY, keyW, keyH);
+
+      const ftR = keyH / 2;
+      ctx.beginPath(); ctx.arc(padX + keyW, H / 2, ftR, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(padX + cw - keyW, H / 2, ftR, Math.PI / 2, -Math.PI / 2); ctx.stroke();
+
+      const rimOff = cw * 0.055;
+      const threeR = ch * 0.415;
+      ctx.beginPath(); ctx.arc(padX + rimOff, H / 2, threeR, -1.16, 1.16); ctx.stroke();
+      ctx.beginPath(); ctx.arc(padX + cw - rimOff, H / 2, threeR, Math.PI - 1.16, Math.PI + 1.16); ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createHoop3D(xBase, dir) {
+      const group = new THREE.Group();
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.6 });
+      const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 });
+      const glassMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.38, side: THREE.DoubleSide });
+      const netMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.72 });
+
+      const pole = new THREE.Mesh(new THREE.BoxGeometry(0.45, 7.6, 0.45), metalMat);
+      pole.position.set(-dir * 1.4, 3.8, 0);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.32, 0.32), metalMat);
+      arm.position.set(-dir * 0.1, 6.2, 0);
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.7), glassMat);
+      board.rotation.y = Math.PI / 2;
+      board.position.set(dir * 1.2, 6.0, 0);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 10, 20), orangeMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(dir * 1.95, 5.15, 0);
+      const net = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.34, 1.1, 12, 3, true), netMat);
+      net.position.set(dir * 1.95, 4.58, 0);
+
+      group.add(pole, arm, board, rim, net);
+      group.position.set(xBase, 0, 0);
+      return group;
+    }
+
+    function createLabelSprite3D(text, borderColor) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'rgba(14,31,47,0.92)';
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(64, 64, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 56px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 64, 67);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+      sprite.scale.set(2.1, 2.1, 1);
+      sprite.position.set(0, 3.85, 0);
+      sprite.renderOrder = 25;
+      return sprite;
+    }
+
+    function initThreeIfNeeded() {
+      if (threeInitialized) return true;
+      const container = document.getElementById('canvas-3d-container');
+      const fallback = document.getElementById('webgl-fallback');
+      if (typeof THREE === 'undefined' || !container) {
+        if (fallback) fallback.classList.remove('hidden');
+        return false;
+      }
+
+      try {
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 400;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x091224);
+        scene.fog = new THREE.Fog(0x091224, 65, 130);
+
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 220);
+        camera.position.set(...CAM_PRESETS.sideline.pos);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        container.innerHTML = '';
+        container.appendChild(renderer.domElement);
+
+        if (THREE.OrbitControls) {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.08;
+          controls.maxPolarAngle = Math.PI / 2 - 0.04;
+          controls.minDistance = 10;
+          controls.maxDistance = 78;
+          controls.target.set(...CAM_PRESETS.sideline.target);
+          controls.addEventListener('start', () => { camLerp = null; });
+        }
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+        const sun = new THREE.DirectionalLight(0xfff5e4, 0.85);
+        sun.position.set(16, 38, 22);
+        scene.add(sun);
+
+        const court = new THREE.Mesh(
+          new THREE.PlaneGeometry(COURT_L + 4.4, COURT_W + 3.4),
+          new THREE.MeshStandardMaterial({ map: createCourtTexture3D(), roughness: 0.4 })
+        );
+        court.rotation.x = -Math.PI / 2;
+        scene.add(court);
+
+        scene.add(createHoop3D(-HALF_L, 1));
+        scene.add(createHoop3D(HALF_L, -1));
+
+        const zGeo = new THREE.CircleGeometry(1, 32);
+        for (let i = 0; i < 5; i++) {
+          const zm = new THREE.Mesh(zGeo, new THREE.MeshBasicMaterial({
+            color: 0x38bdf8, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false
+          }));
+          zm.rotation.x = -Math.PI / 2;
+          zm.position.y = 0.05;
+          zm.visible = false;
+          scene.add(zm);
+          zonePool.push(zm);
+        }
+
+        for (let id = 1; id <= 5; id++) {
+          const isPost = id >= 4;
+          const group = new THREE.Group();
+          group.userData.role = isPost ? 'P' : 'G';
+
+          const base = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.0, 1.15, 0.2, 20),
+            new THREE.MeshStandardMaterial({ color: isPost ? 0xf97316 : 0x38bdf8, roughness: 0.35 })
+          );
+          base.position.y = 0.1;
+          const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.62, 0.85, 1.65, 18),
+            new THREE.MeshStandardMaterial({ color: 0x0e1f2f, roughness: 0.5 })
+          );
+          body.position.y = 1.02;
+          const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.5, 18, 14),
+            new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+          );
+          head.position.y = 2.32;
+
+          const sprite = createLabelSprite3D(isPost ? 'P' : 'G', isPost ? '#f97316' : '#38bdf8');
+          labelSprites[id] = sprite;
+          group.add(base, body, head, sprite);
+          scene.add(group);
+          playerMeshes[id] = group;
+        }
+
+        for (let i = 0; i < 5; i++) {
+          const og = new THREE.Group();
+          const mat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.72 });
+          const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.8, 1.55, 14), mat);
+          ob.position.y = 0.85;
+          const oh = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 12), mat);
+          oh.position.y = 2.08;
+          og.add(ob, oh);
+          og.visible = false;
+          scene.add(og);
+          oppMeshes.push(og);
+        }
+
+        ballMesh3d = new THREE.Mesh(
+          new THREE.SphereGeometry(0.45, 18, 14),
+          new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 })
+        );
+        ballMesh3d.position.set(0, 0.45, 0);
+        scene.add(ballMesh3d);
+
+        raycaster = new THREE.Raycaster();
+        pointer = new THREE.Vector2();
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+          if (state.activeTab !== 'positions') return;
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(Object.values(playerMeshes), true);
+          if (hits.length > 0) {
+            let obj = hits[0].object;
+            while (obj && !obj.userData.role) obj = obj.parent;
+            if (obj && obj.userData.role) {
+              state.selectedPosRole = obj.userData.role;
+              renderSubPills();
+              syncAll();
+            }
+          }
+        });
+
+        window.addEventListener('resize', resize3D);
+        threeInitialized = true;
+        if (fallback) fallback.classList.add('hidden');
+        return true;
+      } catch (_) {
+        if (fallback) fallback.classList.remove('hidden');
+        return false;
+      }
+    }
+
+    function resize3D() {
+      if (!threeInitialized || !renderer || !camera) return;
+      const container = document.getElementById('canvas-3d-container');
+      if (!container) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    }
+
+    function render3D(snap) {
+      if (!threeInitialized) return;
+      zonePool.forEach(z => { z.visible = false; });
+      oppMeshes.forEach(o => { o.visible = false; });
+      Object.values(labelSprites).forEach(s => { s.visible = state.showLabels; });
+
+      snap.zones.forEach((zn, i) => {
+        if (!zonePool[i]) return;
+        zonePool[i].visible = true;
+        zonePool[i].position.set(zn.x, 0.05, zn.z);
+        zonePool[i].scale.set(zn.rx, zn.rz, 1);
+        zonePool[i].material.color.setHex(zn.colorHex);
+      });
+
+      snap.tokens.forEach(t => {
+        const m = playerMeshes[t.id];
+        if (!m) return;
+        m.position.set(t.x, 0, t.z);
+        const s = (snap.mode === 'positions' && t.role === state.selectedPosRole) ? 1.18 : 1.0;
+        m.scale.set(s, s, s);
+      });
+
+      snap.opps.forEach((o, i) => {
+        if (!oppMeshes[i]) return;
+        oppMeshes[i].visible = true;
+        oppMeshes[i].position.set(o.x, 0, o.z);
+      });
+
+      if (ballMesh3d) ballMesh3d.position.set(snap.ball.x, 0.45, snap.ball.z);
+    }
+
+    function setCamera(name) {
+      state.activeCam = name;
+      const p = CAM_PRESETS[name] || CAM_PRESETS.sideline;
+      if (typeof THREE !== 'undefined') {
+        camLerp = { pos: new THREE.Vector3(...p.pos), target: new THREE.Vector3(...p.target) };
+      }
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        const active = btn.dataset.cam === name;
+        btn.className = active
+          ? 'cam-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-orange-500/20 text-orange-300 border-orange-500/50'
+          : 'cam-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-slate-900 text-slate-300 border-slate-700 hover:text-white';
+      });
+    }
+
+    // ===================== MASTER SYNC =====================
+    function syncAll() {
+      const snap = getFrameSnapshot();
+      const modeText = state.viewMode.toUpperCase();
+
+      if (snap.mode === 'positions') {
+        if (courtModeBadge) courtModeBadge.textContent = `Guard & Post • ${modeText}`;
+        if (legendOpp) legendOpp.classList.add('hidden');
+        if (playbackBar) playbackBar.classList.add('hidden');
+        if (infoBadge) infoBadge.textContent = snap.info.badge;
+        if (infoTitle) infoTitle.textContent = snap.info.title;
+        if (infoSubtitle) infoSubtitle.textContent = snap.info.subtitle;
+        if (infoListHeading) infoListHeading.textContent = 'Your Job on the Court';
+        if (infoBullets) infoBullets.innerHTML = snap.info.bullets.map(b =>
+          `<li class="flex items-start gap-2"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0"></span><span>${b}</span></li>`
+        ).join('');
+        if (infoRuleText) infoRuleText.textContent = snap.info.rule;
+      } else {
+        if (courtModeBadge) courtModeBadge.textContent = `${snap.item.label} • ${modeText}`;
+        if (legendOpp) legendOpp.classList.remove('hidden');
+        if (playbackBar) playbackBar.classList.remove('hidden');
+        if (playbackContextLabel) playbackContextLabel.textContent = snap.mode === 'defenses' ? 'Animated Defense' : 'Baseline Out-of-Bounds (BLOB)';
+        if (scrubber) scrubber.value = (snap.clamped / snap.maxIdx) * 100;
+        if (phaseIndicator) phaseIndicator.textContent = `Phase ${snap.activeIdx + 1} of ${snap.item.phases.length}`;
+        if (phaseShortTitle) phaseShortTitle.textContent = snap.activePhase.title;
+
+        document.querySelectorAll('.phase-pill').forEach((el, idx) => {
+          el.className = idx === snap.activeIdx
+            ? 'phase-pill px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border bg-orange-500/20 text-orange-300 border-orange-500/50 transition'
+            : 'phase-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap border bg-slate-950 text-slate-400 border-slate-800 hover:text-white transition';
+        });
+
+        if (infoBadge) infoBadge.textContent = snap.item.badge;
+        if (infoTitle) infoTitle.textContent = snap.item.title;
+        if (infoSubtitle) infoSubtitle.textContent = `Phase ${snap.activeIdx + 1}: ${snap.activePhase.title}`;
+        if (infoListHeading) infoListHeading.textContent = snap.mode === 'defenses' ? 'How We Move Together' : 'Play Execution';
+        if (infoBullets) infoBullets.innerHTML =
+          `<li class="flex items-start gap-2"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-orange-400 shrink-0"></span><span class="font-medium">${snap.activePhase.tip}</span></li>`;
+        if (infoRuleText) infoRuleText.textContent = snap.item.rule;
+      }
+
+      render2D(snap);
+      if (state.viewMode === '3d') render3D(snap);
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      state.isPlaying = false;
+      state.progress = 0;
+      updatePlayBtn();
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition ${
+          active ? 'bg-orange-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+        }`;
+      });
+      renderSubPills();
+      if (tab !== 'positions') renderPhaseButtons();
+      syncAll();
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      if (mode === '2d') {
+        if (view2dWrapper) view2dWrapper.classList.remove('hidden');
+        if (view3dWrapper) view3dWrapper.classList.add('hidden');
+        if (cameraBar) cameraBar.classList.add('hidden');
+        if (btnView2d) btnView2d.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition';
+        if (btnView3d) btnView3d.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white border border-transparent transition';
+        if (viewHint) viewHint.textContent = 'Tap any token on the court to highlight its role.';
+      } else {
+        if (view2dWrapper) view2dWrapper.classList.add('hidden');
+        if (view3dWrapper) view3dWrapper.classList.remove('hidden');
+        if (cameraBar) cameraBar.classList.remove('hidden');
+        if (btnView3d) btnView3d.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition';
+        if (btnView2d) btnView2d.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white border border-transparent transition';
+        if (viewHint) viewHint.textContent = 'Drag to orbit, pinch to zoom, or use one-tap camera views.';
+        initThreeIfNeeded();
+        resize3D();
+      }
+      syncAll();
+    }
+
+    // ===================== ANIMATION LOOP =====================
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (!lastFrameTime) lastFrameTime = now;
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+      lastFrameTime = now;
+
+      if (state.activeTab !== 'positions' && state.isPlaying) {
+        const item = getActiveItem();
+        if (item) {
+          const maxIdx = item.phases.length - 1;
+          state.progress += dt * 0.45;
+          if (state.progress >= maxIdx) {
+            if (state.loop) state.progress = 0;
+            else { state.progress = maxIdx; state.isPlaying = false; updatePlayBtn(); }
+          }
+          syncAll();
+        }
+      }
+
+      if (state.viewMode === '3d' && threeInitialized && renderer && scene && camera) {
+        if (camLerp && controls) {
+          camera.position.lerp(camLerp.pos, 0.08);
+          controls.target.lerp(camLerp.target, 0.08);
+          if (camera.position.distanceTo(camLerp.pos) < 0.08 && controls.target.distanceTo(camLerp.target) < 0.08) {
+            camLerp = null;
+          }
+        }
+        if (controls) controls.update();
+        renderer.render(scene, camera);
+      }
+    }
+
+    // ===================== SAFE EVENT BINDINGS =====================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    if (btnView2d) btnView2d.addEventListener('click', () => setViewMode('2d'));
+    if (btnView3d) btnView3d.addEventListener('click', () => setViewMode('3d'));
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => setCamera(btn.dataset.cam));
+    });
+
+    const btnPlay = document.getElementById('btn-play');
+    if (btnPlay) {
+      btnPlay.addEventListener('click', () => {
+        const item = getActiveItem();
+        if (!item) return;
+        if (!state.isPlaying && state.progress >= item.phases.length - 1) state.progress = 0;
+        state.isPlaying = !state.isPlaying;
+        updatePlayBtn();
+      });
+    }
+
+    const btnRestart = document.getElementById('btn-restart');
+    if (btnRestart) {
+      btnRestart.addEventListener('click', () => {
+        state.progress = 0; state.isPlaying = false; updatePlayBtn(); syncAll();
+      });
+    }
+
+    const btnPrev = document.getElementById('btn-prev');
+    if (btnPrev) {
+      btnPrev.addEventListener('click', () => {
+        state.isPlaying = false; updatePlayBtn();
+        state.progress = Math.max(0, Math.floor(state.progress - 0.05));
+        syncAll();
+      });
+    }
+
+    const btnNext = document.getElementById('btn-next');
+    if (btnNext) {
+      btnNext.addEventListener('click', () => {
+        const item = getActiveItem();
+        if (!item) return;
+        state.isPlaying = false; updatePlayBtn();
+        state.progress = Math.min(item.phases.length - 1, Math.floor(state.progress + 1));
+        syncAll();
+      });
+    }
+
+    const btnLoop = document.getElementById('btn-loop');
+    if (btnLoop) {
+      btnLoop.addEventListener('click', () => {
+        state.loop = !state.loop;
+        btnLoop.className = state.loop
+          ? 'p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-orange-400 border border-orange-500/40 transition'
+          : 'p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-500 border border-transparent transition';
+      });
+    }
+
+    if (scrubber) {
+      scrubber.addEventListener('input', e => {
+        const item = getActiveItem();
+        if (!item) return;
+        state.isPlaying = false; updatePlayBtn();
+        state.progress = (parseFloat(e.target.value) / 100) * (item.phases.length - 1);
+        syncAll();
+      });
+    }
+
+    const toggleLabelsBtn = document.getElementById('toggle-labels');
+    if (toggleLabelsBtn) {
+      toggleLabelsBtn.addEventListener('click', () => {
+        state.showLabels = !state.showLabels;
+        const dot = document.getElementById('toggle-labels-dot');
+        toggleLabelsBtn.classList.toggle('bg-orange-500', state.showLabels);
+        toggleLabelsBtn.classList.toggle('bg-slate-700', !state.showLabels);
+        if (dot) dot.classList.toggle('translate-x-5', state.showLabels);
+        syncAll();
+      });
+    }
+
+    // Boot
+    window.addEventListener('load', () => {
+      renderSubPills();
+      syncAll();
+      requestAnimationFrame(animate);
+    });
+  </script>
+</body>
+</html>
